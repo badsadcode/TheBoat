@@ -1,0 +1,1249 @@
+<title>Coolant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: full-screen 3D canvas, HUD pinned to the four corners like instruments on a wheelhouse console.
+   Single deliberate dark look (it's a game at dusk on a rusty planet), so no light theme. */
+:root {
+  --ink: #eadcc4;          /* pale enamel text */
+  --ink-dim: #a8957a;
+  --panel: rgba(22, 15, 11, 0.82);
+  --edge: #6d4a31;         /* rusted steel rim */
+  --coolant: #3ff2c8;      /* the sea, and anything good */
+  --rust: #d9692e;
+  --amber: #f6b13d;        /* warnings */
+  --danger: #ff5348;
+  --husky: #8fd8ff;        /* Rivet's eyes */
+  --font-display: "Chakra Petch", "Arial Narrow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: #120c09; color: var(--ink); font-family: var(--font-mono); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#game { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+.hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; padding: 10px 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03); }
+.label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+
+/* top-left: brand + money */
+#topLeft { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); display: grid; gap: 6px; }
+#brand { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: 0.2em; color: var(--coolant); line-height: 1; }
+#brand small { display: block; font-size: 10px; letter-spacing: 0.18em; color: var(--ink-dim); font-weight: 500; margin-top: 4px; }
+#bolts { font-size: 18px; font-weight: 600; color: var(--amber); }
+
+/* top-center: compass + toasts */
+#topCenter { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; width: min(340px, 60vw); }
+#compass { width: 100%; height: 34px; display: block; }
+#toasts { display: grid; gap: 4px; justify-items: center; }
+.toast { background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; padding: 5px 10px; font-size: 12px; text-align: center; animation: toastIn 0.25s ease-out; }
+.toast.good { border-color: var(--coolant); color: var(--coolant); }
+.toast.warn { border-color: var(--amber); color: var(--amber); }
+.toast.bad { border-color: var(--danger); color: var(--danger); }
+.toast.dog { border-color: var(--husky); color: var(--husky); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-6px); } }
+
+/* top-right: surge forecast */
+#surge { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); min-width: 150px; text-align: right; }
+#surgeState { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; margin-top: 2px; }
+#surgeTime { font-size: 22px; font-weight: 600; }
+#surge.warning { border-color: var(--amber); } #surge.warning #surgeState, #surge.warning #surgeTime { color: var(--amber); }
+#surge.storm { border-color: var(--danger); animation: pulse 1s infinite alternate; } #surge.storm #surgeState, #surge.storm #surgeTime { color: var(--danger); }
+@keyframes pulse { to { box-shadow: 0 0 18px rgba(255, 83, 72, 0.35); } }
+
+/* bottom-left: gauges */
+#gauges { position: absolute; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); width: 230px; display: grid; gap: 8px; }
+.gauge { display: grid; grid-template-columns: 62px 1fr 42px; align-items: center; gap: 8px; font-size: 12px; }
+.bar { height: 9px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 50%; background: var(--coolant); transition: background 0.3s; }
+.gauge .val { text-align: right; }
+#speedRow { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; }
+#speed { font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1; }
+#speed small { font-size: 11px; color: var(--ink-dim); font-family: var(--font-mono); font-weight: 400; margin-left: 4px; }
+#throttle { display: grid; grid-template-columns: auto 90px; gap: 6px; align-items: center; font-size: 11px; color: var(--ink-dim); }
+#throttleTrack { position: relative; height: 9px; background: rgba(255,255,255,0.07); border-radius: 2px; }
+#throttleTrack::before { content: ""; position: absolute; left: 23%; top: -2px; bottom: -2px; width: 1px; background: var(--ink-dim); }
+#throttleKnob { position: absolute; top: -3px; width: 6px; height: 15px; margin-left: -3px; background: var(--amber); border-radius: 1px; }
+
+/* bottom-right: radar + cargo */
+#radarBox { position: absolute; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); display: grid; gap: 6px; justify-items: end; }
+#radar { width: 150px; height: 150px; display: block; }
+#cargo { font-size: 12px; }
+
+/* center prompt */
+#prompt { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); font-family: var(--font-display); font-size: 15px; letter-spacing: 0.06em; padding: 7px 14px; border-color: var(--coolant); white-space: nowrap; }
+#prompt kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--ink-dim); border-radius: 3px; padding: 1px 6px; margin-right: 6px; color: var(--coolant); }
+
+/* fishing minigame */
+#fishing { position: absolute; right: calc(190px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: 34px 10px; gap: 8px; align-items: stretch; padding: 12px; }
+#fishTrack { position: relative; height: 240px; background: linear-gradient(#0b2b27, #061513); border: 1px solid var(--edge); border-radius: 3px; overflow: hidden; }
+#fishZone { position: absolute; left: 2px; right: 2px; background: rgba(63, 242, 200, 0.28); border: 1px solid var(--coolant); border-radius: 2px; }
+#fishMarker { position: absolute; left: -2px; right: -2px; height: 6px; margin-top: -3px; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+#fishProgress { position: relative; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+#fishProgress > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--coolant); }
+#fishLabel { grid-column: 1 / -1; font-size: 11px; text-align: center; color: var(--ink-dim); max-width: 70px; }
+
+/* overlays: title + dock */
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(18,12,9,0.55), rgba(10,7,5,0.92)); pointer-events: auto; overflow-y: auto; padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sheet { width: min(760px, 100%); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 24px; display: grid; gap: 18px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(44px, 9vw, 84px); letter-spacing: 0.22em; color: var(--coolant); line-height: 0.95; text-shadow: 0 0 30px rgba(63,242,200,0.25); }
+h2 { font-size: 22px; letter-spacing: 0.08em; }
+h3 { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim); font-weight: 500; }
+p { margin: 0; line-height: 1.6; max-width: 62ch; color: var(--ink); font-size: 13px; }
+.dim { color: var(--ink-dim); }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 18px; font-size: 12px; }
+.controls kbd { display: inline-block; min-width: 54px; font-family: var(--font-mono); color: var(--coolant); }
+button { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.1em; font-size: 14px; color: #120c09; background: var(--coolant); border: none; border-radius: 3px; padding: 10px 18px; cursor: pointer; text-transform: uppercase; }
+button:hover { filter: brightness(1.1); }
+button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+button:disabled { background: #4a3c30; color: #8c7a66; cursor: not-allowed; filter: none; }
+button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--edge); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dockGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.dockGrid > section { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.line { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
+.service { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+.service button { font-size: 11px; padding: 7px 10px; }
+.upgrades { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.upgrade { border: 1px solid var(--edge); border-radius: 4px; padding: 10px; display: grid; gap: 6px; font-size: 12px; }
+.upgrade strong { font-family: var(--font-display); font-size: 14px; letter-spacing: 0.04em; }
+.pips { display: flex; gap: 4px; } .pips i { width: 18px; height: 5px; background: rgba(255,255,255,0.1); border-radius: 1px; } .pips i.on { background: var(--coolant); }
+.upgrade button { font-size: 11px; padding: 7px 10px; justify-self: start; }
+.rivet { border-left: 2px solid var(--husky); padding-left: 10px; color: var(--husky); font-size: 12px; }
+
+/* touch controls */
+#touch { position: fixed; inset: auto 0 0 0; pointer-events: none; display: none; }
+@media (pointer: coarse) { #touch { display: block; } #gauges { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } #radarBox { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } #radar { width: 110px; height: 110px; } }
+.tbtn { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: rgba(22,15,11,0.7); border: 1px solid var(--edge); color: var(--ink); font-size: 22px; display: grid; place-items: center; pointer-events: auto; }
+.tbtn.on { background: rgba(63,242,200,0.3); }
+#tLeft { left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+#tRight { left: calc(92px + env(safe-area-inset-left, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+#tUp { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+#tDown { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+#tAct { right: calc(92px + env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); width: 76px; height: 76px; font-size: 13px; font-family: var(--font-display); color: var(--coolant); border-color: var(--coolant); }
+@media (max-width: 640px) { #fishing { right: 12px; } #surge { min-width: 0; } #topCenter { top: calc(70px + env(safe-area-inset-top, 0px)); } }
+@media (prefers-reduced-motion: reduce) { .toast, #surge.storm { animation: none; } }
+</style>
+
+<canvas id="game"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div id="topLeft">
+    <div id="brand">COOLANT<small>Rusty-VIII · Harbour Sector 4</small></div>
+    <div class="panel"><div class="label">Bolts</div><div id="bolts">0</div></div>
+  </div>
+  <div id="topCenter">
+    <canvas id="compass" width="680" height="68"></canvas>
+    <div id="toasts"></div>
+  </div>
+  <div id="surge" class="panel">
+    <div class="label">Pressure forecast</div>
+    <div id="surgeState">CALM</div>
+    <div id="surgeTime">0:00</div>
+  </div>
+  <div id="gauges" class="panel">
+    <div class="gauge"><span>Battery</span><div class="bar"><i id="gBattery"></i></div><span class="val" id="vBattery">100%</span></div>
+    <div class="gauge"><span>Rust</span><div class="bar"><i id="gRust"></i></div><span class="val" id="vRust">0%</span></div>
+    <div class="gauge"><span>Hull</span><div class="bar"><i id="gHull"></i></div><span class="val" id="vHull">100%</span></div>
+    <div id="speedRow">
+      <div id="speed">0.0<small>kn</small></div>
+      <div id="throttle"><span>Throttle</span><div id="throttleTrack"><div id="throttleKnob"></div></div></div>
+    </div>
+  </div>
+  <div id="radarBox">
+    <canvas id="radar" width="300" height="300"></canvas>
+    <div id="cargo" class="panel">Hold 0 / 6</div>
+  </div>
+  <div id="prompt" class="panel" hidden></div>
+  <div id="fishing" class="panel" hidden>
+    <div id="fishTrack"><div id="fishZone"></div><div id="fishMarker"></div></div>
+    <div id="fishProgress"><i id="fishFill"></i></div>
+    <div id="fishLabel">Hold SPACE to reel</div>
+  </div>
+</div>
+
+<div id="touch" hidden>
+  <div class="tbtn" id="tLeft" data-key="left">◀</div>
+  <div class="tbtn" id="tRight" data-key="right">▶</div>
+  <div class="tbtn" id="tUp" data-key="up">▲</div>
+  <div class="tbtn" id="tDown" data-key="down">▼</div>
+  <div class="tbtn" id="tAct" data-key="action">ACT</div>
+</div>
+
+<div class="overlay" id="title">
+  <div class="sheet">
+    <div>
+      <h3>Rusty-VIII · Harbour Sector 4</h3>
+      <h1>COOLANT</h1>
+    </div>
+    <p>Rusty-VIII is a machine-world, and its ocean is the planet's ancient cooling system. It still runs, badly. The tides are old pumps. The storms are pressure surges. Everything that swims in it is a maintenance drone that went feral a few thousand years ago.</p>
+    <p>You are a small robot with a small boat. The coolant pays well and rusts you while it does. Catch drones, sell them in the harbour and come home before the next surge.</p>
+    <p class="rivet">Rivet, your husky-model companion unit, is already sitting on the deck. Rivet will not help. Rivet is a very good dog.</p>
+    <div class="controls">
+      <div><kbd>W / S</kbd> throttle lever</div>
+      <div><kbd>A / D</kbd> rudder</div>
+      <div><kbd>X</kbd> cut throttle</div>
+      <div><kbd>SPACE</kbd> fish, reel, dock</div>
+      <div><kbd>C</kbd> camera (3rd: Rivet cam)</div>
+      <div><kbd>T</kbd> call a tow</div>
+    </div>
+    <div class="row"><button id="startBtn">Cast off</button><span class="dim" id="saveNote"></span></div>
+  </div>
+</div>
+
+<div class="overlay" id="dock" hidden>
+  <div class="sheet" id="dockSheet"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* =====================================================================
+   COOLANT: first playable slice.
+   Sections: CONFIG · SAVE · STATE · INPUT · WORLD (sea, sky, islands)
+             · BOAT · RIVET · SCHOOLS · FISHING · SURGE · AUDIO · HUD · LOOP
+   Studio motto #001: code shall remain understandable to whichever AI
+   inherits this mess.
+   ===================================================================== */
+
+// ---------------------------------------------------------------- CONFIG
+const CFG = {
+  rimRadius: 640,                       // the edge of the playable sea
+  harbour: { x: 9, z: 4, r: 18 },       // docking circle
+  shelterRadius: 70,                    // calmer water and no rust near the harbour
+  boat: { baseMaxSpeed: 14, turnRate: 1.15, radius: 3 },
+  rustPerSec: 0.22,                     // % per second in calm water near home
+  drain: { idle: 0.015, full: 0.38 },   // battery % per second
+  surge: { calm: 150, warning: 30, storm: 60 },
+  radarRange: 170,
+  schoolCount: 14,
+};
+
+const SPECIES = [
+  { id: 'minnow',   name: 'Bolt Minnow',    value: 8,  difficulty: 0.6,  color: 0x5ff0ff, minDist: 0,   weight: 5 },
+  { id: 'mackerel', name: 'Servo Mackerel', value: 18, difficulty: 1.0,  color: 0xffb347, minDist: 90,  weight: 3 },
+  { id: 'eel',      name: 'Copper Eel',     value: 38, difficulty: 1.45, color: 0xff6a2b, minDist: 170, weight: 2 },
+  { id: 'ray',      name: 'Lantern Ray',    value: 95, difficulty: 1.9,  color: 0xff4fd8, minDist: 300, weight: 0.8 },
+];
+
+const UPGRADES = [
+  { id: 'battery', name: 'Battery Cells',     desc: 'Bigger cells. Battery drains 30% slower per level.', costs: [60, 150, 320] },
+  { id: 'coating', name: 'Anti-Rust Coating', desc: 'Rust builds up 25% slower per level.',                costs: [80, 200, 420] },
+  { id: 'motor',   name: 'Bilge Motor',       desc: 'Top speed +18% per level.',                           costs: [70, 180, 380] },
+  { id: 'hold',    name: 'Cargo Hold',        desc: 'Carry more catch: 6 → 10 → 15 → 22.',                 costs: [50, 140, 300] },
+  { id: 'winch',   name: 'Magnet Winch',      desc: 'Wider catch zone while reeling.',                     costs: [60, 160, 340] },
+];
+const HOLD_SIZES = [6, 10, 15, 22];
+const PRICES = { recharge: 0.3, derust: 0.6, repair: 0.8, tow: 30 };   // bolts per %
+
+const RIVET_LINES = [
+  'Rivet wags at a passing gull-drone.',
+  'Rivet sniffs the coolant. Rivet regrets it.',
+  'Rivet does a little spin on the bow.',
+  'Rivet howls at the second sun.',
+  'Rivet is guarding the boat from absolutely nothing.',
+  'Rivet sneezes a small spark.',
+];
+
+// ------------------------------------------------------------------ SAVE
+const SAVE_KEY = 'coolant-save-v1';
+function defaultSave() {
+  return { bolts: 40, up: { battery: 0, coating: 0, motor: 0, hold: 0, winch: 0 }, caught: 0, earned: 0, trips: 0 };
+}
+function loadSave() {
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) return { ...defaultSave(), ...JSON.parse(raw) }; } catch (e) { /* storage may be blocked */ }
+  return null;
+}
+function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
+
+let save = defaultSave();
+
+// ----------------------------------------------------------------- STATE
+const S = {
+  t: 0,
+  mode: 'title',              // title | play | dock
+  camMode: 0,
+  boat: { x: CFG.harbour.x, z: CFG.harbour.z, y: 0, h: 0, speed: 0, throttle: 0, rudder: 0, pitch: 0, roll: 0 },
+  battery: 100, rust: 0, hull: 100,
+  cargo: [],                  // species ids
+  surge: { phase: 'calm', timer: CFG.surge.calm },
+  seaState: 1,                // wave height multiplier, 1 calm, ~2.8 in a surge
+  fishing: null,
+  flatTimer: 0,
+  lightning: 0,
+  rivetTimer: 25,
+};
+
+const upLevel = id => save.up[id] || 0;
+const holdSize = () => HOLD_SIZES[upLevel('hold')];
+const maxSpeed = () => CFG.boat.baseMaxSpeed * (1 + 0.18 * upLevel('motor'));
+const drainMult = () => Math.pow(0.7, upLevel('battery'));
+const rustMult = () => Math.pow(0.75, upLevel('coating'));
+const winchBonus = () => 1 + 0.25 * upLevel('winch');
+
+// ------------------------------------------------------------- UTILITIES
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function mulberry32(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = mulberry32(8);   // world layout is fixed: seed 8, as in Rusty-VIII
+const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const $ = id => document.getElementById(id);
+const forwardOf = h => ({ x: -Math.sin(h), z: -Math.cos(h) });   // heading 0 = north (-z)
+const distToHarbour = (x, z) => Math.hypot(x - CFG.harbour.x, z - CFG.harbour.z);
+
+// ----------------------------------------------------------------- INPUT
+const keys = new Set();
+const touchKeys = new Set();
+addEventListener('keydown', e => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!e.repeat) onKeyPress(e.code);
+  keys.add(e.code);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+const held = {
+  up: () => keys.has('KeyW') || keys.has('ArrowUp') || touchKeys.has('up'),
+  down: () => keys.has('KeyS') || keys.has('ArrowDown') || touchKeys.has('down'),
+  left: () => keys.has('KeyA') || keys.has('ArrowLeft') || touchKeys.has('left'),
+  right: () => keys.has('KeyD') || keys.has('ArrowRight') || touchKeys.has('right'),
+  action: () => keys.has('Space') || keys.has('KeyE') || touchKeys.has('action'),
+};
+function onKeyPress(code) {
+  if (S.mode !== 'play') return;
+  if (code === 'Space' || code === 'KeyE') onAction();
+  if (code === 'KeyX') S.boat.throttle = 0;
+  if (code === 'KeyC') S.camMode = (S.camMode + 1) % 3;
+  if (code === 'KeyT') callTow(false);
+}
+document.querySelectorAll('.tbtn').forEach(btn => {
+  const k = btn.dataset.key;
+  const on = e => { e.preventDefault(); touchKeys.add(k); btn.classList.add('on'); if (k === 'action' && S.mode === 'play') onAction(); };
+  const off = e => { e.preventDefault(); touchKeys.delete(k); btn.classList.remove('on'); };
+  btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointercancel', off); btn.addEventListener('pointerleave', off);
+});
+
+// ---------------------------------------------------------------- RENDER
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 2000);
+scene.fog = new THREE.Fog(0xc9774a, 80, 560);
+
+const hemi = new THREE.HemisphereLight(0xffc9a0, 0x1a2e2a, 0.9);
+const sun = new THREE.DirectionalLight(0xffb27a, 1.6);
+sun.position.set(-120, 90, -60);
+scene.add(hemi, sun);
+
+const PALETTE = {
+  calm:  { top: new THREE.Color(0x2a1a2e), horizon: new THREE.Color(0xc9774a), bottom: new THREE.Color(0x3a2a22), sea: new THREE.Color(0x1f8a78) },
+  storm: { top: new THREE.Color(0x0c0b10), horizon: new THREE.Color(0x45484a), bottom: new THREE.Color(0x15191a), sea: new THREE.Color(0x184540) },
+};
+
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,0.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const GLOW = glowTexture();
+const glowSprite = (color, size, opacity = 1) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.set(size, size, 1); return s;
+};
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0.2, ...extra });
+const glowMat = color => new THREE.MeshBasicMaterial({ color });
+
+// ------------------------------------------------------------ WORLD: SKY
+const skyUniforms = { top: { value: PALETTE.calm.top.clone() }, horizon: { value: PALETTE.calm.horizon.clone() }, bottom: { value: PALETTE.calm.bottom.clone() } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({
+  uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; varying vec3 vDir; void main(){ float y = vDir.y; vec3 c = y > 0.0 ? mix(horizon, top, pow(y, 0.55)) : mix(horizon, bottom, min(1.0, -y * 5.0)); gl_FragColor = vec4(c, 1.0); }',
+}));
+sky.renderOrder = -1;
+scene.add(sky);
+// Rusty-VIII has two dim suns.
+const suns = new THREE.Group();
+const sunA = glowSprite(0xffd2a0, 220, 0.9); sunA.position.set(-700, 260, -500);
+const sunB = glowSprite(0xff8a6a, 120, 0.7); sunB.position.set(-520, 170, -760);
+suns.add(sunA, sunB);
+scene.add(suns);
+
+// ------------------------------------------------------------ WORLD: SEA
+// One wave function is used for both the mesh and the boat's buoyancy, so the boat rides what you see.
+const WAVES = [
+  { dir: [1, 0.3], len: 38, amp: 0.55, spd: 1.0 },
+  { dir: [-0.4, 1], len: 22, amp: 0.35, spd: 1.3 },
+  { dir: [0.7, -0.7], len: 13, amp: 0.18, spd: 1.7 },
+  { dir: [-1, -0.2], len: 7, amp: 0.08, spd: 2.2 },
+].map(w => { const l = Math.hypot(...w.dir); return { dx: w.dir[0] / l, dz: w.dir[1] / l, k: Math.PI * 2 / w.len, amp: w.amp, spd: w.spd }; });
+
+function waveHeight(x, z, t) {
+  const shelter = lerp(0.3, 1, smooth(25, CFG.shelterRadius, distToHarbour(x, z)));
+  let h = 0;
+  for (const w of WAVES) h += w.amp * Math.sin(w.k * (w.dx * x + w.dz * z) - w.spd * t * 2.2);
+  return h * S.seaState * shelter;
+}
+
+const SEA_SIZE = 440, SEA_SEG = 110, SEA_STEP = SEA_SIZE / SEA_SEG;
+const seaGeo = new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE, SEA_SEG, SEA_SEG);
+seaGeo.rotateX(-Math.PI / 2);
+const seaBase = Float32Array.from(seaGeo.attributes.position.array);
+const seaMat = new THREE.MeshStandardMaterial({ color: PALETTE.calm.sea.clone(), emissive: 0x0b3a32, emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.9 });
+const sea = new THREE.Mesh(seaGeo, seaMat);
+scene.add(sea);
+// A flat far plane so the horizon never shows an edge.
+const farSea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: PALETTE.calm.sea.clone(), emissive: 0x0b3a32, emissiveIntensity: 0.6, roughness: 0.5 }));
+farSea.position.y = -0.9;
+scene.add(farSea);
+
+function updateSea() {
+  const cx = Math.round(camera.position.x / SEA_STEP) * SEA_STEP;
+  const cz = Math.round(camera.position.z / SEA_STEP) * SEA_STEP;
+  sea.position.set(cx, 0, cz);
+  farSea.position.x = cx; farSea.position.z = cz;
+  const p = seaGeo.attributes.position.array;
+  for (let i = 0; i < p.length; i += 3) p[i + 1] = waveHeight(seaBase[i] + cx, seaBase[i + 2] + cz, S.t);
+  seaGeo.attributes.position.needsUpdate = true;
+}
+
+// -------------------------------------------------------- WORLD: ISLANDS
+const obstacles = [];   // { x, z, r, name }
+const wrecks = [];
+const RUST_TONES = [0x6b3a22, 0x7d4526, 0x5a3324, 0x8a5230, 0x4b3a33];
+
+function scrapIsland(x, z, r, height = 6) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const geo = new THREE.CylinderGeometry(r * 0.75, r, height, 10, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > -height / 2 + 0.1) { pos.setX(i, pos.getX(i) * (0.85 + rand() * 0.3)); pos.setZ(i, pos.getZ(i) * (0.85 + rand() * 0.3)); } }
+  const ground = new THREE.Mesh(geo, mat(0x4e3527)); ground.position.y = height / 2 - 2.5; g.add(ground);
+  const piles = Math.floor(r / 3);
+  for (let i = 0; i < piles; i++) {
+    const a = rand() * Math.PI * 2, d = rand() * r * 0.6;
+    const s = 1.5 + rand() * 4;
+    const m = rand() < 0.5 ? new THREE.BoxGeometry(s, s * (0.5 + rand()), s * (0.6 + rand())) : new THREE.CylinderGeometry(s * 0.4, s * 0.5, s * 1.6, 6);
+    const pile = new THREE.Mesh(m, mat(RUST_TONES[i % RUST_TONES.length]));
+    pile.position.set(Math.cos(a) * d, height - 2.5 + s * 0.4, Math.sin(a) * d);
+    pile.rotation.set(rand() * 0.5, rand() * 3, rand() * 0.5);
+    g.add(pile);
+  }
+  scene.add(g);
+  obstacles.push({ x, z, r: r + 1, name: 'island' });
+  return g;
+}
+
+function buildHarbour() {
+  const isle = scrapIsland(0, 64, 50, 7);
+  const top = 4.5;
+  // dock
+  const dock = new THREE.Mesh(new THREE.BoxGeometry(7, 1, 30), mat(0x5a4636)); dock.position.set(0, 1.1, 22); scene.add(dock);
+  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 5, 6), mat(0x3a2d24)); p.position.set(i % 2 ? 3.2 : -3.2, -1, 10 + Math.floor(i / 2) * 9); scene.add(p); }
+  obstacles.push({ x: 0, z: 18, r: 4.2, name: 'dock' });
+  obstacles.push({ x: 0, z: 9, r: 4.2, name: 'dock' });
+  // warehouses with lit windows
+  [[-18, 22, 14, 7, 10], [16, 26, 12, 9, 9], [-4, 40, 18, 11, 12]].forEach(([x, z, w, h, d], i) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(i === 1 ? 0x3d4a48 : 0x5b3b2a)); b.position.set(x, top + h / 2 - 2, z - 64); isle.add(b);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.8, 0.2), glowMat(0xffc46b)); win.position.set(x, top + h * 0.6 - 2, z - 64 - d / 2 - 0.1); isle.add(win);
+  });
+  // crane
+  const crane = new THREE.Group(); crane.position.set(11, top - 2, 12 - 64);
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(1.6, 22, 1.6), mat(0xd08a2e)); tower.position.y = 11; crane.add(tower);
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 26), mat(0xd08a2e)); jib.position.set(0, 21.5, -8); crane.add(jib);
+  const hook = new THREE.Mesh(new THREE.BoxGeometry(0.15, 9, 0.15), mat(0x222222)); hook.position.set(0, 16.5, -19); crane.add(hook);
+  isle.add(crane);
+  // beacon: the blinking light you steer home by
+  const beaconTower = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 26, 8), mat(0x6a6d68)); beaconTower.position.set(-14, top + 11, 4); isle.add(beaconTower);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), glowMat(0x3ff2c8)); lamp.position.set(-14, top + 25, 4); isle.add(lamp);
+  const beacon = glowSprite(0x3ff2c8, 40, 0.9); beacon.position.copy(lamp.position); isle.add(beacon);
+  return { beacon };
+}
+const harbour = buildHarbour();
+
+// Other islands, pylons and wrecks, laid out by the seeded rng so every player sees the same sea.
+[[-230, -160, 34], [260, -260, 40], [120, 300, 28], [-380, 220, 46], [430, 60, 30], [-60, -420, 38]].forEach(([x, z, r]) => scrapIsland(x, z, r, 5));
+
+for (let i = 0; i < 46; i++) {
+  const a = rand() * Math.PI * 2, d = 110 + rand() * 480;
+  const x = Math.cos(a) * d, z = Math.sin(a) * d;
+  if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 12)) continue;
+  const r = 1.2 + rand() * 2.2, h = 6 + rand() * 12;
+  const pylon = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r, h, 6), mat(RUST_TONES[i % RUST_TONES.length]));
+  pylon.position.set(x, h / 2 - 3, z); pylon.rotation.set((rand() - 0.5) * 0.4, rand() * 3, (rand() - 0.5) * 0.4);
+  scene.add(pylon);
+  obstacles.push({ x, z, r: r + 0.6, name: 'pylon' });
+}
+
+[[150, -120, 'Pre-Era hauler'], [-300, -40, 'Collapsed pump-barge'], [40, -470, 'Something very large']].forEach(([x, z, name], i) => {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rand() * 6;
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(9 + i * 4, 6, 26 + i * 10), mat(0x4a2c1d)); hull.rotation.set(0.25, 0, 0.35); hull.position.y = -1.5; g.add(hull);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 14 + i * 4, 5), mat(0x3a2a20)); mast.position.set(1, 5, -4); mast.rotation.z = 0.5; g.add(mast);
+  const lamp = glowSprite(0xff6a2b, 6, 0.6); lamp.position.set(-2, 2, 6); g.add(lamp);
+  scene.add(g);
+  obstacles.push({ x, z, r: 9 + i * 4, name: 'wreck' });
+  wrecks.push({ x, z, name, r: 9 + i * 4 });
+});
+
+// ------------------------------------------------------------------ BOAT
+const boat = new THREE.Group();
+scene.add(boat);
+(function buildBoat() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-2, -4.5); shape.lineTo(2, -4.5); shape.lineTo(2.3, 1.2); shape.lineTo(0, 5.2); shape.lineTo(-2.3, 1.2); shape.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.8, bevelEnabled: false });
+  hullGeo.rotateX(-Math.PI / 2); hullGeo.translate(0, -0.7, 0);
+  boat.add(new THREE.Mesh(hullGeo, mat(0x9a3f22, { roughness: 0.9 })));
+  const deckGeo = new THREE.ShapeGeometry(shape); deckGeo.rotateX(-Math.PI / 2); deckGeo.scale(0.9, 1, 0.92); deckGeo.translate(0, 1.12, 0);
+  boat.add(new THREE.Mesh(deckGeo, mat(0x6e5a48)));
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.25, 6.2), mat(0xe0c070)); stripe.position.set(0, 0.25, 1.4); boat.add(stripe);
+  // wheelhouse
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2, 2.6), mat(0x5d6b68)); cabin.position.set(0, 2.1, 1.6); boat.add(cabin);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.3, 3), mat(0x9a3f22)); roof.position.set(0, 3.25, 1.6); boat.add(roof);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.1), glowMat(0x3ff2c8)); win.position.set(0, 2.5, 0.28); boat.add(win);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.4, 5), mat(0x333333)); mast.position.set(0.9, 4.5, 2.2); boat.add(mast);
+  const mastLamp = glowSprite(0xff5348, 1.4); mastLamp.position.set(0.9, 5.8, 2.2); boat.add(mastLamp);
+  boat.userData.mastLamp = mastLamp;
+  // magnet boom over the starboard side
+  const boom = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 3.6), mat(0xd08a2e)); boom.position.set(1.9, 2.4, -0.6); boom.rotation.set(0.35, -0.5, 0); boat.add(boom);
+  boat.userData.boomTip = new THREE.Vector3(2.75, 2.9, -2.1);
+  // pilot robot, standing at the stern
+  const pilot = new THREE.Group(); pilot.position.set(0.8, 1.12, 3.5);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.7), mat(0xc9b089)); body.position.y = 0.95; pilot.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 0.65), mat(0xc9b089)); head.position.y = 1.85; pilot.add(head);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.05), glowMat(0x3ff2c8)); visor.position.set(0, 1.88, -0.34); pilot.add(visor);
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 4), mat(0x333333)); antenna.position.set(0.2, 2.4, 0); pilot.add(antenna);
+  const bulb = glowSprite(0xf6b13d, 0.6); bulb.position.set(0.2, 2.72, 0); pilot.add(bulb);
+  [-0.25, 0.25].forEach(x => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 0.3), mat(0x555555)); leg.position.set(x, 0.22, 0); pilot.add(leg); });
+  boat.add(pilot);
+  boat.userData.pilotHead = head;
+})();
+
+// fishing line from the boom tip down into the coolant
+const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const fishLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf6b13d }));
+fishLine.visible = false; fishLine.frustumCulled = false;
+scene.add(fishLine);
+
+// wake: a handful of fading spray particles behind the stern
+const WAKE_N = 160;
+const wakeGeo = new THREE.BufferGeometry();
+const wakePos = new Float32Array(WAKE_N * 3), wakeLife = new Float32Array(WAKE_N);
+wakeGeo.setAttribute('position', new THREE.BufferAttribute(wakePos, 3));
+const wake = new THREE.Points(wakeGeo, new THREE.PointsMaterial({ color: 0xbffff0, size: 0.5, transparent: true, opacity: 0.6, depthWrite: false }));
+wake.frustumCulled = false;
+scene.add(wake);
+let wakeNext = 0;
+
+// ----------------------------------------------------------------- RIVET
+// Husky-model companion unit. Purely decorative. Absolutely essential.
+const rivet = new THREE.Group();
+const rv = {};
+(function buildRivet() {
+  const grey = mat(0x6f7c86, { metalness: 0.5, roughness: 0.5 });
+  const white = mat(0xe8ecef, { metalness: 0.3, roughness: 0.55 });
+  const dark = mat(0x2b3035, { metalness: 0.6, roughness: 0.4 });
+  // body: white belly, grey back plate (husky saddle pattern)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 1.5), white); body.position.y = 0.85; rivet.add(body);
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.25, 1.35), grey); saddle.position.set(0, 1.2, 0.05); rivet.add(saddle);
+  // legs (front pair stays straight when sitting)
+  rv.legs = [];
+  [[-0.25, -0.55], [0.25, -0.55], [-0.25, 0.55], [0.25, 0.55]].forEach(([x, z], i) => {
+    const pivot = new THREE.Group(); pivot.position.set(x, 0.6, z);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.22), i < 2 ? white : grey); leg.position.y = -0.3; pivot.add(leg);
+    const paw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.3), dark); paw.position.set(0, -0.58, -0.03); pivot.add(paw);
+    rivet.add(pivot); rv.legs.push(pivot);
+  });
+  // head on a neck pivot so it can look around
+  rv.neck = new THREE.Group(); rv.neck.position.set(0, 1.15, -0.75); rivet.add(rv.neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.6), grey); head.position.set(0, 0.25, -0.15); rv.neck.add(head);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.05), white); face.position.set(0, 0.16, -0.46); rv.neck.add(face);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.38), white); snout.position.set(0, 0.08, -0.6); rv.neck.add(snout);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.06), dark); nose.position.set(0, 0.17, -0.8); rv.neck.add(nose);
+  // ice-blue husky eyes
+  [-0.15, 0.15].forEach(x => {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.04), glowMat(0x8fd8ff)); eye.position.set(x, 0.33, -0.46); rv.neck.add(eye);
+  });
+  rv.eyeGlow = glowSprite(0x8fd8ff, 0.9, 0.5); rv.eyeGlow.position.set(0, 0.33, -0.5); rv.neck.add(rv.eyeGlow);
+  // pointy ear plates
+  rv.ears = [];
+  [-0.19, 0.19].forEach(x => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.36, 4), grey); ear.position.set(x, 0.66, -0.05); ear.rotation.y = Math.PI / 4;
+    rv.neck.add(ear); rv.ears.push(ear);
+  });
+  // curled husky tail: three segments that curl up over the back
+  rv.tail = new THREE.Group(); rv.tail.position.set(0, 1.2, 0.72); rivet.add(rv.tail);
+  let parent = rv.tail;
+  rv.tailSegs = [];
+  for (let i = 0; i < 3; i++) {
+    const seg = new THREE.Group(); seg.position.set(0, i === 0 ? 0 : 0.26, 0); seg.rotation.x = 0.75;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.17 - i * 0.03, 0.28, 0.17 - i * 0.03), i === 2 ? white : grey); m.position.y = 0.13; seg.add(m);
+    parent.add(seg); parent = seg; rv.tailSegs.push(seg);
+  }
+  // collar with a little status light
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 0.2), mat(0xd9692e)); collar.position.set(0, 1.12, -0.62); rivet.add(collar);
+  rv.tag = glowSprite(0xf6b13d, 0.35); rv.tag.position.set(0, 1.0, -0.74); rivet.add(rv.tag);
+})();
+rivet.scale.setScalar(0.95);
+const RIVET_SPOT = { x: -0.7, y: 1.12, z: 3.95, facing: Math.PI / 2 };   // stern deck, sitting sideways, gazing out over the port rail
+rivet.position.set(RIVET_SPOT.x, RIVET_SPOT.y, RIVET_SPOT.z);
+rivet.rotation.y = RIVET_SPOT.facing;
+boat.add(rivet);
+
+const rivetState = { look: 0, lookTarget: 0, wag: 1, sit: 1, nextIdea: 3, spin: 0 };
+function updateRivet(dt) {
+  const t = S.t;
+  // Look at the nearest drone school if one is close; otherwise look about.
+  const near = nearestSchool(40);
+  rivetState.nextIdea -= dt;
+  if (near) {
+    const dx = near.s.x - S.boat.x, dz = near.s.z - S.boat.z;
+    const worldAng = Math.atan2(-dx, -dz);
+    rivetState.lookTarget = clamp(((worldAng - S.boat.h - RIVET_SPOT.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1.1, 1.1);
+    rivetState.wag = 2.2;
+  } else if (rivetState.nextIdea < 0) {
+    rivetState.lookTarget = (Math.random() - 0.5) * 1.8;
+    rivetState.wag = Math.random() < 0.5 ? 1 : 0.4;
+    rivetState.nextIdea = 2 + Math.random() * 4;
+    if (Math.random() < 0.08 && Math.abs(S.boat.speed) < 2) rivetState.spin = Math.PI * 2;
+  }
+  if (S.fishing) { rivetState.lookTarget = -1.0; rivetState.wag = 3; }   // watch the magnet line off the starboard boom
+  rivetState.look = damp(rivetState.look, rivetState.lookTarget, 3, dt);
+  rv.neck.rotation.y = rivetState.look;
+  rv.neck.rotation.x = Math.sin(t * 1.3) * 0.05 + (S.fishing ? 0.25 : 0);
+  // Ears flatten back when the boat goes fast or a surge hits.
+  const flat = clamp(Math.abs(S.boat.speed) / maxSpeed() + (S.surge.phase === 'storm' ? 0.6 : 0), 0, 1);
+  rv.ears.forEach((e, i) => { e.rotation.x = flat * 0.7 + Math.sin(t * 7 + i) * 0.03; });
+  // Tail wag.
+  const wagSpeed = 6 + rivetState.wag * 4;
+  rv.tail.rotation.y = Math.sin(t * wagSpeed) * 0.25 * rivetState.wag;
+  // Sit when slow, stand braced when moving.
+  const sitting = Math.abs(S.boat.speed) < 3 && S.surge.phase !== 'storm';
+  rivetState.sit = damp(rivetState.sit, sitting ? 1 : 0, 3, dt);
+  rv.legs[2].rotation.x = rv.legs[3].rotation.x = -rivetState.sit * 1.1;
+  rivet.rotation.x = 0;
+  rv.legs.forEach((l, i) => { if (i < 2) l.rotation.x = rivetState.sit * 0.25; });
+  rivet.children[0].rotation.x = rivet.children[1].rotation.x = -rivetState.sit * 0.25;   // children 0-1 are body + saddle: lean back when sitting
+  rivet.position.y = RIVET_SPOT.y - rivetState.sit * 0.12;
+  // The occasional happy spin.
+  if (rivetState.spin > 0) { const step = Math.min(rivetState.spin, dt * 7); rivetState.spin -= step; rivet.rotation.y += step; }
+  else rivet.rotation.y = damp(((rivet.rotation.y - RIVET_SPOT.facing) % (Math.PI * 2)) + RIVET_SPOT.facing, RIVET_SPOT.facing, 4, dt);
+  rv.eyeGlow.material.opacity = 0.35 + Math.sin(t * 2) * 0.15;
+  rv.tag.material.opacity = (Math.sin(t * 4) > 0.6) ? 1 : 0.25;
+  // A line in the log now and then.
+  S.rivetTimer -= dt;
+  if (S.rivetTimer < 0) { toast(RIVET_LINES[Math.floor(Math.random() * RIVET_LINES.length)], 'dog'); S.rivetTimer = 45 + Math.random() * 60; }
+}
+
+// --------------------------------------------------------------- SCHOOLS
+// Feral maintenance drones that school like fish. One body, different colours per species.
+const schools = [];
+const droneGeo = new THREE.OctahedronGeometry(0.35, 0);
+droneGeo.scale(1, 0.6, 2);
+function pickSpecies(dist) {
+  const pool = SPECIES.filter(s => dist >= s.minDist);
+  const total = pool.reduce((a, s) => a + s.weight, 0);
+  let r = Math.random() * total;
+  for (const s of pool) { r -= s.weight; if (r <= 0) return s; }
+  return pool[0];
+}
+function spawnSchool() {
+  for (let tries = 0; tries < 30; tries++) {
+    const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 520;
+    const x = CFG.harbour.x + Math.cos(a) * d, z = CFG.harbour.z + Math.sin(a) * d;
+    if (Math.hypot(x, z) > CFG.rimRadius - 30) continue;
+    if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 10)) continue;
+    if (Math.hypot(x - S.boat.x, z - S.boat.z) < 50 && S.mode === 'play') continue;
+    const species = pickSpecies(d);
+    const group = new THREE.Group();
+    const drones = [];
+    const n = 5 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(droneGeo, new THREE.MeshBasicMaterial({ color: species.color }));
+      m.userData = { phase: Math.random() * Math.PI * 2, r: 1 + Math.random() * 3, speed: 0.8 + Math.random() * 0.8, jump: Math.random() * 10 };
+      group.add(m); drones.push(m);
+    }
+    const glow = glowSprite(species.color, 7, 0.55);
+    glow.material.depthTest = false;   // drawn through the waves so it reads as light under the surface
+    group.add(glow);
+    scene.add(group);
+    schools.push({ x, z, vx: (Math.random() - 0.5) * 1.2, vz: (Math.random() - 0.5) * 1.2, species, count: 3 + Math.floor(Math.random() * 4), group, drones, glow, spooked: 0 });
+    return;
+  }
+}
+function removeSchool(s) { scene.remove(s.group); s.group.traverse(o => o.material && o.material.dispose()); schools.splice(schools.indexOf(s), 1); }
+function nearestSchool(maxDist) {
+  let best = null;
+  for (const s of schools) { const d = Math.hypot(s.x - S.boat.x, s.z - S.boat.z); if (d < maxDist && (!best || d < best.d)) best = { s, d }; }
+  return best;
+}
+function updateSchools(dt) {
+  while (schools.length < CFG.schoolCount) spawnSchool();
+  for (const s of [...schools]) {
+    if (s.count <= 0) { removeSchool(s); continue; }
+    if (S.fishing?.school !== s) {
+      s.x += s.vx * dt; s.z += s.vz * dt;
+      if (Math.random() < dt * 0.1) { s.vx = (Math.random() - 0.5) * 1.6; s.vz = (Math.random() - 0.5) * 1.6; }
+      if (s.spooked > 0) { s.spooked -= dt; }
+      for (const o of obstacles) { const d = Math.hypot(s.x - o.x, s.z - o.z); if (d < o.r + 6) { s.vx += (s.x - o.x) / d * dt * 4; s.vz += (s.z - o.z) / d * dt * 4; } }
+      if (Math.hypot(s.x, s.z) > CFG.rimRadius - 30) { s.vx -= s.x * 0.002; s.vz -= s.z * 0.002; }
+    }
+    const surface = waveHeight(s.x, s.z, S.t);
+    s.group.position.set(s.x, surface, s.z);
+    s.glow.position.y = 0.2;
+    s.glow.material.opacity = 0.35 + Math.sin(S.t * 2 + s.x) * 0.15;
+    for (const m of s.drones) {
+      const u = m.userData; u.phase += dt * u.speed;
+      m.position.set(Math.cos(u.phase) * u.r, -0.5, Math.sin(u.phase) * u.r);
+      m.rotation.y = -u.phase;
+      u.jump -= dt;
+      if (u.jump < 0) { const k = -u.jump; m.position.y = -0.5 + Math.sin(Math.min(k, 1) * Math.PI) * 1.6; if (k > 1) u.jump = 4 + Math.random() * 10; }
+    }
+  }
+}
+
+// --------------------------------------------------------------- FISHING
+// Keep the amber magnet inside the moving green zone. Hold to winch up, release to let it sink.
+function startFishing(school) {
+  if (S.cargo.length >= holdSize()) { toast('Hold full. Head back to the harbour.', 'warn'); return; }
+  const sp = school.species;
+  S.fishing = { school, zone: 0.5, zoneVel: 0, zoneTarget: 0.5, size: clamp(0.26 * winchBonus() / sp.difficulty, 0.12, 0.5), marker: 0.2, markerVel: 0, progress: 0.3, retarget: 0 };
+  S.boat.throttle = 0;
+  $('fishLabel').textContent = sp.name;
+  $('fishing').hidden = false;
+  audio.blip(520, 0.08);
+}
+function endFishing(success) {
+  const f = S.fishing; if (!f) return;
+  const sp = f.school.species;
+  if (success) {
+    f.school.count--; S.cargo.push(sp.id); save.caught++;
+    toast(`Caught a ${sp.name}. Worth ${sp.value} bolts.`, 'good');
+    audio.chime();
+  } else {
+    f.school.spooked = 6; f.school.vx = (Math.random() - 0.5) * 6; f.school.vz = (Math.random() - 0.5) * 6;
+    toast(`The ${sp.name} slipped the magnet.`, 'bad');
+  }
+  S.fishing = null; $('fishing').hidden = true; fishLine.visible = false;
+}
+function updateFishing(dt) {
+  const f = S.fishing; if (!f) return;
+  const sp = f.school.species;
+  if (Math.hypot(f.school.x - S.boat.x, f.school.z - S.boat.z) > 22) { toast('Line snapped. You drifted too far.', 'bad'); endFishing(false); return; }
+  f.retarget -= dt;
+  if (f.retarget < 0) { f.zoneTarget = 0.1 + Math.random() * 0.8; f.retarget = (1.6 - sp.difficulty * 0.5) * (0.5 + Math.random()); }
+  f.zoneVel = damp(f.zoneVel, (f.zoneTarget - f.zone) * 2.2 * sp.difficulty, 3, dt);
+  f.zone = clamp(f.zone + f.zoneVel * dt, f.size / 2, 1 - f.size / 2);
+  f.markerVel += (held.action() ? 2.6 : -2.2) * dt;
+  f.markerVel = clamp(f.markerVel, -1.2, 1.2);
+  f.marker += f.markerVel * dt;
+  if (f.marker < 0) { f.marker = 0; f.markerVel = 0; }
+  if (f.marker > 1) { f.marker = 1; f.markerVel = 0; }
+  const inZone = Math.abs(f.marker - f.zone) < f.size / 2;
+  f.progress += (inZone ? 0.3 : -0.18 * sp.difficulty) * dt;
+  // a surge makes the line fight harder
+  if (S.surge.phase === 'storm') f.zone = clamp(f.zone + Math.sin(S.t * 5) * dt * 0.2, f.size / 2, 1 - f.size / 2);
+  if (f.progress >= 1) endFishing(true);
+  else if (f.progress <= 0) endFishing(false);
+  if (S.fishing) {
+    $('fishZone').style.top = `${(1 - f.zone - f.size / 2) * 100}%`;
+    $('fishZone').style.height = `${f.size * 100}%`;
+    $('fishMarker').style.top = `${(1 - f.marker) * 100}%`;
+    $('fishFill').style.height = `${clamp(f.progress, 0, 1) * 100}%`;
+    $('fishZone').style.borderColor = inZone ? 'var(--coolant)' : 'var(--ink-dim)';
+    if (inZone && Math.random() < dt * 6) audio.tick();
+  }
+}
+
+// ----------------------------------------------------------------- SURGE
+function updateSurge(dt) {
+  const s = S.surge;
+  if (S.mode === 'dock') return;   // the forecast waits while you're tied up
+  s.timer -= dt;
+  if (s.timer <= 0) {
+    if (s.phase === 'calm') { s.phase = 'warning'; s.timer = CFG.surge.warning; toast('Pressure surge incoming. Find shelter.', 'warn'); audio.alarm(); }
+    else if (s.phase === 'warning') { s.phase = 'storm'; s.timer = CFG.surge.storm; toast('PRESSURE SURGE. Ease off the throttle in heavy seas.', 'bad'); }
+    else { s.phase = 'calm'; s.timer = CFG.surge.calm; toast('Surge passing. The pumps settle.', 'good'); }
+  }
+  const target = s.phase === 'storm' ? 2.8 : s.phase === 'warning' ? 1.5 : 1;
+  S.seaState = damp(S.seaState, target, 0.35, dt);
+  if (s.phase === 'storm') {
+    if (Math.random() < dt * 0.25) {
+      S.lightning = 1; audio.thunder();
+      if (S.mode === 'play' && distToHarbour(S.boat.x, S.boat.z) > CFG.shelterRadius && Math.random() < 0.15) {
+        S.hull = Math.max(0, S.hull - 8); toast('Lightning strike! Hull damaged.', 'bad');
+      }
+    }
+  }
+  S.lightning = Math.max(0, S.lightning - dt * 3);
+}
+
+// rain, only visible in a surge
+const RAIN_N = 1800;
+const rainGeo = new THREE.BufferGeometry();
+const rainPos = new Float32Array(RAIN_N * 3);
+for (let i = 0; i < RAIN_N; i++) { rainPos[i * 3] = (Math.random() - 0.5) * 140; rainPos[i * 3 + 1] = Math.random() * 60; rainPos[i * 3 + 2] = (Math.random() - 0.5) * 140; }
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x9fe8d8, size: 0.25, transparent: true, opacity: 0, depthWrite: false }));
+rain.frustumCulled = false;
+scene.add(rain);
+
+function updateAtmosphere(dt) {
+  const k = smooth(1, 2.8, S.seaState);
+  skyUniforms.top.value.copy(PALETTE.calm.top).lerp(PALETTE.storm.top, k);
+  skyUniforms.horizon.value.copy(PALETTE.calm.horizon).lerp(PALETTE.storm.horizon, k);
+  skyUniforms.bottom.value.copy(PALETTE.calm.bottom).lerp(PALETTE.storm.bottom, k);
+  scene.fog.color.copy(skyUniforms.horizon.value);
+  scene.fog.far = lerp(560, 220, k);
+  seaMat.color.copy(PALETTE.calm.sea).lerp(PALETTE.storm.sea, k);
+  farSea.material.color.copy(seaMat.color);
+  const flash = S.lightning;
+  hemi.intensity = lerp(0.9, 0.45, k) + flash * 2.5;
+  sun.intensity = lerp(1.6, 0.3, k);
+  suns.visible = k < 0.8;
+  suns.position.copy(camera.position);
+  sky.position.copy(camera.position);
+  rain.material.opacity = k * 0.7;
+  rain.position.set(camera.position.x, camera.position.y - 30, camera.position.z);
+  if (k > 0.01) {
+    for (let i = 0; i < RAIN_N; i++) { rainPos[i * 3 + 1] -= dt * 45; rainPos[i * 3] -= dt * 6; if (rainPos[i * 3 + 1] < 0) { rainPos[i * 3 + 1] += 60; rainPos[i * 3] = (Math.random() - 0.5) * 140; } }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+  harbour.beacon.material.opacity = (Math.sin(S.t * 3) > 0) ? 0.95 : 0.2;
+}
+
+// ------------------------------------------------------------ BOAT LOGIC
+function updateBoat(dt) {
+  const b = S.boat;
+  const piloting = S.mode === 'play';
+  if (piloting && !S.fishing) {
+    if (held.up()) b.throttle = clamp(b.throttle + dt * 0.6, -0.3, 1);
+    if (held.down()) b.throttle = clamp(b.throttle - dt * 0.6, -0.3, 1);
+  }
+  const rudderIn = piloting ? (held.left() ? 1 : 0) - (held.right() ? 1 : 0) : 0;
+  b.rudder = damp(b.rudder, rudderIn, 4, dt);
+  // Rust makes the motor sputter above 60%.
+  const rustFactor = S.rust > 60 ? lerp(1, 0.55, (S.rust - 60) / 40) * (S.rust > 80 && Math.sin(S.t * 9) > 0.7 ? 0.4 : 1) : 1;
+  const power = S.battery > 0 ? 1 : 0;
+  const target = b.throttle * maxSpeed() * rustFactor * power;
+  b.speed = damp(b.speed, target, 0.7, dt);
+  const steer = clamp(Math.abs(b.speed) / 6, 0.15, 1) * Math.sign(b.speed || 1);
+  b.h += b.rudder * CFG.boat.turnRate * steer * dt;
+  const f = forwardOf(b.h);
+  b.x += f.x * b.speed * dt; b.z += f.z * b.speed * dt;
+  // the surge shoves you around
+  if (S.seaState > 1.3) { const push = (S.seaState - 1) * 0.6; b.x += Math.sin(S.t * 0.3) * push * dt; b.z += Math.cos(S.t * 0.23) * push * dt; }
+  // collisions with islands, pylons, wrecks and the dock
+  for (const o of obstacles) {
+    const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz), min = o.r + CFG.boat.radius;
+    if (d < min) {
+      b.x = o.x + dx / d * min; b.z = o.z + dz / d * min;
+      const impact = Math.abs(b.speed);
+      if (impact > 2) { S.hull = Math.max(0, S.hull - impact * 1.4); toast(`Hit the ${o.name}! Hull −${Math.round(impact * 1.4)}%`, 'bad'); audio.clang(); }
+      b.speed *= -0.3;
+    }
+  }
+  const rim = Math.hypot(b.x, b.z);
+  if (rim > CFG.rimRadius) { b.x *= CFG.rimRadius / rim; b.z *= CFG.rimRadius / rim; b.speed *= 0.5; if (Math.random() < dt * 2) toast('The Pressure Rim. The coolant beyond is too hot to cross.', 'warn'); }
+  // Heavy seas at full throttle hammer the hull.
+  if (S.seaState > 1.8 && Math.abs(b.speed) > maxSpeed() * 0.6) S.hull = Math.max(0, S.hull - (S.seaState - 1.5) * 1.6 * dt);
+  // buoyancy: sample the waves at bow, stern, port and starboard
+  const r = { x: -f.z, z: f.x };
+  const hb = waveHeight(b.x + f.x * 4, b.z + f.z * 4, S.t), hs = waveHeight(b.x - f.x * 4, b.z - f.z * 4, S.t);
+  const hp = waveHeight(b.x - r.x * 2, b.z - r.z * 2, S.t), hr = waveHeight(b.x + r.x * 2, b.z + r.z * 2, S.t);
+  b.y = damp(b.y, (hb + hs + hp + hr) / 4, 6, dt);
+  b.pitch = damp(b.pitch, Math.atan2(hb - hs, 8) + b.speed * 0.006, 5, dt);
+  b.roll = damp(b.roll, Math.atan2(hr - hp, 4) - b.rudder * b.speed * 0.006, 5, dt);
+  boat.position.set(b.x, b.y, b.z);
+  boat.rotation.set(0, 0, 0);
+  boat.rotateY(b.h); boat.rotateX(b.pitch); boat.rotateZ(-b.roll);
+  boat.userData.mastLamp.material.opacity = Math.sin(S.t * 4) > 0 ? 1 : 0.3;
+  // wake
+  wakeNext -= dt;
+  const spd = Math.abs(b.speed);
+  if (spd > 1.5 && wakeNext < 0) {
+    wakeNext = 0.03;
+    const i = wakeLife.findIndex(l => l <= 0);
+    if (i >= 0) { wakeLife[i] = 1.4; wakePos[i * 3] = b.x - f.x * 4.6 + (Math.random() - 0.5) * 2; wakePos[i * 3 + 1] = b.y + 0.3; wakePos[i * 3 + 2] = b.z - f.z * 4.6 + (Math.random() - 0.5) * 2; }
+  }
+  for (let i = 0; i < WAKE_N; i++) { if (wakeLife[i] > 0) { wakeLife[i] -= dt; wakePos[i * 3 + 1] += dt * 0.4; if (wakeLife[i] <= 0) wakePos[i * 3 + 1] = -50; } }
+  wakeGeo.attributes.position.needsUpdate = true;
+  // fishing line
+  if (S.fishing) {
+    const tip = boat.userData.boomTip.clone().applyMatrix4(boat.matrixWorld);
+    const s = S.fishing.school;
+    const p = lineGeo.attributes.position;
+    p.setXYZ(0, tip.x, tip.y, tip.z);
+    p.setXYZ(1, lerp(tip.x, s.x, 0.4), waveHeight(s.x, s.z, S.t) - 1.5 + S.fishing.marker, lerp(tip.z, s.z, 0.4));
+    p.needsUpdate = true; fishLine.visible = true;
+  }
+}
+
+function updateResources(dt) {
+  const b = S.boat;
+  const home = distToHarbour(b.x, b.z);
+  // Battery
+  S.battery = Math.max(0, S.battery - (CFG.drain.idle + CFG.drain.full * Math.abs(b.throttle)) * drainMult() * dt);
+  // Rust: none in harbour shelter, faster far out and in a surge.
+  if (home > CFG.shelterRadius * 0.6) {
+    const far = 1 + home / 500;
+    const surge = S.surge.phase === 'storm' ? 2.6 : 1;
+    S.rust = Math.min(100, S.rust + CFG.rustPerSec * far * surge * rustMult() * dt);
+  }
+  if (S.battery <= 0) {
+    S.flatTimer += dt;
+    if (S.flatTimer > 3 && Math.abs(b.speed) < 0.5 && Math.floor(S.flatTimer) % 8 === 3 && S.flatTimer % 1 < dt) toast(`Battery flat. Press T to call a tow (${PRICES.tow} bolts, you lose your catch).`, 'warn');
+  } else S.flatTimer = 0;
+  if (S.rust >= 100) { toast('Your joints seized solid. The harbour tug hauls you in.', 'bad'); callTow(true); }
+  else if (S.hull <= 0) { toast('Hull breached. The harbour tug hauls what is left of you in.', 'bad'); callTow(true); }
+}
+
+function callTow(forced) {
+  if (S.mode !== 'play') return;
+  if (!forced && distToHarbour(S.boat.x, S.boat.z) < CFG.harbour.r * 2) { toast('You are already in the harbour.', 'warn'); return; }
+  if (S.fishing) endFishing(false);
+  const fee = Math.min(save.bolts, PRICES.tow);
+  save.bolts -= fee;
+  const lost = S.cargo.length;
+  S.cargo = [];
+  S.rust = Math.min(S.rust, 70); S.hull = Math.max(S.hull, 30); S.battery = Math.max(S.battery, 30);
+  toast(`Towed home. Fee ${fee} bolts.${lost ? ` ${lost} catch lost overboard.` : ''}`, 'warn');
+  dockBoat();
+}
+
+// --------------------------------------------------------------- ACTIONS
+function context() {
+  const b = S.boat;
+  if (S.fishing) return { text: 'Hold <kbd>SPACE</kbd> to winch up · release to sink' };
+  if (distToHarbour(b.x, b.z) < CFG.harbour.r) {
+    if (Math.abs(b.speed) < 4) return { text: '<kbd>SPACE</kbd> Tie up at the dock', act: dockBoat };
+    return { text: 'Slow down to dock' };
+  }
+  const near = nearestSchool(14);
+  if (near) {
+    if (S.cargo.length >= holdSize()) return { text: 'Hold full. Head home.' };
+    if (near.s.spooked > 0) return { text: `The ${near.s.species.name} school is spooked` };
+    if (Math.abs(b.speed) < 3.5) return { text: `<kbd>SPACE</kbd> Lower the magnet: ${near.s.species.name}`, act: () => startFishing(near.s) };
+    return { text: `${near.s.species.name} school · slow down to fish` };
+  }
+  for (const w of wrecks) if (Math.hypot(w.x - b.x, w.z - b.z) < w.r + 14) return { text: `Wreck: ${w.name} · diving rig required (not built yet)` };
+  return null;
+}
+function onAction() { const c = context(); if (c && c.act) c.act(); }
+
+// ------------------------------------------------------------------ DOCK
+function dockBoat() {
+  S.mode = 'dock';
+  if (S.fishing) endFishing(false);
+  Object.assign(S.boat, { x: CFG.harbour.x, z: CFG.harbour.z, speed: 0, throttle: 0, rudder: 0, h: 0 });
+  save.trips++;
+  writeSave();
+  renderDock();
+  $('dock').hidden = false;
+  $('prompt').hidden = true;
+  audio.setEngine(0);
+}
+function castOff() {
+  $('dock').hidden = true;
+  S.mode = 'play';
+  writeSave();
+  canvas.focus?.();
+}
+function spend(need, unit, apply) {
+  if (need <= 0) return;
+  const affordable = Math.min(need, save.bolts / unit);
+  if (affordable <= 0) return;
+  const cost = Math.ceil(affordable * unit - 1e-6);
+  save.bolts = Math.max(0, save.bolts - cost);
+  apply(affordable);
+  audio.blip(660, 0.06);
+  writeSave(); renderDock();
+}
+function renderDock() {
+  const cargoValue = S.cargo.reduce((a, id) => a + SPECIES.find(s => s.id === id).value, 0);
+  const counts = {};
+  S.cargo.forEach(id => counts[id] = (counts[id] || 0) + 1);
+  const svc = (label, need, unit, key) => {
+    const cost = Math.ceil(need * unit);
+    return `<div class="service"><span>${label} <span class="dim">${Math.round(need)}% needed</span></span>
+      <button data-svc="${key}" ${need < 0.5 || save.bolts <= 0 ? 'disabled' : ''}>${need < 0.5 ? 'Done' : `${cost} bolts`}</button></div>`;
+  };
+  const rivetSays = S.rust > 60 ? 'Rivet sniffs your joints and whines. Probably time to de-rust.'
+    : S.cargo.length ? 'Rivet is sitting very politely next to the catch. Rivet would like one.'
+    : 'Rivet is asleep on the dock, one ear still up.';
+  $('dockSheet').innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div><h3>Harbour Sector 4 · Dock 2</h3><h2>Tied up</h2></div>
+      <div style="text-align:right"><div class="label">Bolts</div><div style="font-size:24px;color:var(--amber);font-weight:600">${Math.floor(save.bolts)}</div></div>
+    </div>
+    <p class="rivet">${rivetSays}</p>
+    <div class="dockGrid">
+      <section>
+        <h3>Catch · ${S.cargo.length} / ${holdSize()}</h3>
+        ${S.cargo.length ? Object.entries(counts).map(([id, n]) => { const s = SPECIES.find(x => x.id === id); return `<div class="line"><span>${n} × ${s.name}</span><span>${n * s.value}</span></div>`; }).join('') : '<div class="dim" style="font-size:12px">Empty hold.</div>'}
+        <button data-act="sell" ${S.cargo.length ? '' : 'disabled'}>Sell for ${cargoValue} bolts</button>
+      </section>
+      <section>
+        <h3>Services</h3>
+        ${svc('Recharge', 100 - S.battery, PRICES.recharge, 'recharge')}
+        ${svc('De-rust', S.rust, PRICES.derust, 'derust')}
+        ${svc('Patch hull', 100 - S.hull, PRICES.repair, 'repair')}
+        <div class="dim" style="font-size:11px">Short on bolts? Services fill as far as your bolts go.</div>
+      </section>
+    </div>
+    <section style="display:grid;gap:8px">
+      <h3>Shipwright</h3>
+      <div class="upgrades">
+        ${UPGRADES.map(u => { const lvl = upLevel(u.id), max = lvl >= u.costs.length, cost = u.costs[lvl];
+          return `<div class="upgrade"><strong>${u.name}</strong><span class="dim">${u.desc}</span>
+          <div class="pips">${u.costs.map((_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</div>
+          <button data-up="${u.id}" ${max || save.bolts < cost ? 'disabled' : ''}>${max ? 'Maxed' : `Fit · ${cost} bolts`}</button></div>`; }).join('')}
+      </div>
+    </section>
+    <div class="row" style="justify-content:space-between">
+      <span class="dim" style="font-size:11px">Trips ${save.trips} · Drones caught ${save.caught} · Bolts earned ${save.earned}</span>
+      <button data-act="castoff">Cast off</button>
+    </div>`;
+}
+$('dock').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn || btn.disabled) return;
+  if (btn.dataset.act === 'sell') {
+    const v = S.cargo.reduce((a, id) => a + SPECIES.find(s => s.id === id).value, 0);
+    save.bolts += v; save.earned += v; S.cargo = []; audio.chime(); writeSave(); renderDock();
+  }
+  if (btn.dataset.act === 'castoff') castOff();
+  if (btn.dataset.svc === 'recharge') spend(100 - S.battery, PRICES.recharge, a => S.battery = Math.min(100, S.battery + a));
+  if (btn.dataset.svc === 'derust') spend(S.rust, PRICES.derust, a => S.rust = Math.max(0, S.rust - a));
+  if (btn.dataset.svc === 'repair') spend(100 - S.hull, PRICES.repair, a => S.hull = Math.min(100, S.hull + a));
+  if (btn.dataset.up) {
+    const u = UPGRADES.find(x => x.id === btn.dataset.up), lvl = upLevel(u.id), cost = u.costs[lvl];
+    if (cost !== undefined && save.bolts >= cost) { save.bolts -= cost; save.up[u.id] = lvl + 1; audio.chime(); writeSave(); renderDock(); }
+  }
+});
+
+// ----------------------------------------------------------------- AUDIO
+// Tiny synth so there are no audio files to ship. Starts on the first button press.
+const audio = (() => {
+  let ctx = null, engineOsc, engineGain, engineFilter, seaGain, seaFilter;
+  function noiseBuffer() { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+  function start() {
+    if (ctx) return;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    engineOsc = ctx.createOscillator(); engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 40;
+    engineFilter = ctx.createBiquadFilter(); engineFilter.type = 'lowpass'; engineFilter.frequency.value = 300;
+    engineGain = ctx.createGain(); engineGain.gain.value = 0;
+    engineOsc.connect(engineFilter).connect(engineGain).connect(master); engineOsc.start();
+    const sea = ctx.createBufferSource(); sea.buffer = noiseBuffer(); sea.loop = true;
+    seaFilter = ctx.createBiquadFilter(); seaFilter.type = 'lowpass'; seaFilter.frequency.value = 500;
+    seaGain = ctx.createGain(); seaGain.gain.value = 0.05;
+    sea.connect(seaFilter).connect(seaGain).connect(master); sea.start();
+    audio.master = master;
+  }
+  function tone(freq, dur, type = 'square', vol = 0.12, slide = 0) {
+    if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = freq;
+    if (slide) o.frequency.linearRampToValueAtTime(freq + slide, ctx.currentTime + dur);
+    g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.connect(g).connect(audio.master); o.start(); o.stop(ctx.currentTime + dur);
+  }
+  function noiseBurst(dur, freq, vol) {
+    if (!ctx) return;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer();
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    s.connect(f).connect(g).connect(audio.master); s.start(); s.stop(ctx.currentTime + dur);
+  }
+  return {
+    start,
+    setEngine(throttle, seaState = 1) {
+      if (!ctx) return;
+      const t = ctx.currentTime, a = Math.abs(throttle);
+      engineOsc.frequency.setTargetAtTime(38 + a * 55, t, 0.2);
+      engineFilter.frequency.setTargetAtTime(180 + a * 500, t, 0.2);
+      engineGain.gain.setTargetAtTime(S.mode === 'play' ? 0.05 + a * 0.09 : 0, t, 0.3);
+      seaGain.gain.setTargetAtTime(0.03 + (seaState - 1) * 0.06, t, 0.5);
+      seaFilter.frequency.setTargetAtTime(400 + (seaState - 1) * 500, t, 0.5);
+    },
+    blip: (f, d) => tone(f, d, 'square', 0.06),
+    tick: () => tone(1200, 0.03, 'square', 0.02),
+    chime: () => { tone(660, 0.18, 'triangle', 0.12); setTimeout(() => tone(990, 0.25, 'triangle', 0.1), 90); },
+    clang: () => { tone(140, 0.4, 'square', 0.15, -60); noiseBurst(0.3, 2000, 0.2); },
+    alarm: () => { tone(440, 0.3, 'square', 0.07, 220); setTimeout(() => tone(440, 0.3, 'square', 0.07, 220), 400); },
+    thunder: () => noiseBurst(1.6, 300, 0.5),
+    bark: () => { tone(500, 0.08, 'square', 0.06, 300); setTimeout(() => tone(560, 0.1, 'square', 0.06, 300), 120); },
+  };
+})();
+
+// ------------------------------------------------------------------- HUD
+const toastsEl = $('toasts');
+let lastToast = '';
+function toast(text, kind = '') {
+  if (text === lastToast) return;
+  lastToast = text; setTimeout(() => { if (lastToast === text) lastToast = ''; }, 3000);
+  const el = document.createElement('div'); el.className = `toast ${kind}`; el.textContent = text;
+  toastsEl.prepend(el);
+  while (toastsEl.children.length > 3) toastsEl.lastChild.remove();
+  setTimeout(() => el.remove(), 4200);
+  if (kind === 'dog') audio.bark();
+}
+function setBar(id, valId, pct, goodHigh) {
+  const v = clamp(pct, 0, 100);
+  const el = $(id); el.style.width = `${v}%`;
+  const bad = goodHigh ? v < 25 : v > 70, warn = goodHigh ? v < 50 : v > 45;
+  el.style.background = bad ? 'var(--danger)' : warn ? 'var(--amber)' : goodHigh ? 'var(--coolant)' : 'var(--rust)';
+  $(valId).textContent = `${Math.round(v)}%`;
+}
+const compassCtx = $('compass').getContext('2d');
+function drawCompass() {
+  const c = compassCtx, W = 680, H = 68;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(22,15,11,0.82)'; c.fillRect(0, 0, W, H);
+  c.strokeStyle = '#6d4a31'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
+  const deg = ((-S.boat.h * 180 / Math.PI) % 360 + 360) % 360;
+  const pxPerDeg = 4;
+  c.font = '600 22px JetBrains Mono, monospace'; c.textAlign = 'center';
+  for (let d = Math.floor((deg - 90) / 5) * 5; d <= deg + 90; d += 5) {
+    const x = W / 2 + (d - deg) * pxPerDeg, n = ((d % 360) + 360) % 360;
+    const major = n % 45 === 0;
+    c.strokeStyle = major ? '#eadcc4' : '#a8957a'; c.lineWidth = major ? 3 : 1.5;
+    c.beginPath(); c.moveTo(x, H - 4); c.lineTo(x, H - (major ? 22 : n % 15 === 0 ? 14 : 8)); c.stroke();
+    if (major) { c.fillStyle = n === 0 ? '#3ff2c8' : '#eadcc4'; c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][n / 45], x, 28); }
+  }
+  // bearing to harbour
+  const hb = ((Math.atan2(CFG.harbour.x - S.boat.x, -(CFG.harbour.z - S.boat.z)) * 180 / Math.PI) + 360) % 360;
+  let rel = ((hb - deg + 540) % 360) - 180;
+  const hx = W / 2 + clamp(rel, -84, 84) * pxPerDeg;
+  c.fillStyle = '#3ff2c8'; c.beginPath(); c.moveTo(hx, 34); c.lineTo(hx - 8, 46); c.lineTo(hx + 8, 46); c.fill();
+  c.fillStyle = '#f6b13d'; c.fillRect(W / 2 - 2, 0, 4, H);
+}
+const radarCtx = $('radar').getContext('2d');
+function drawRadar() {
+  const c = radarCtx, W = 300, R = 146, cx = 150, cy = 150, b = S.boat;
+  const scale = R / CFG.radarRange;
+  const f = forwardOf(b.h), r = { x: -f.z, z: f.x };
+  const toScreen = (x, z) => { const dx = x - b.x, dz = z - b.z; return [cx + (dx * r.x + dz * r.z) * scale, cy - (dx * f.x + dz * f.z) * scale]; };
+  c.clearRect(0, 0, W, W);
+  c.save(); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fillStyle = 'rgba(6,24,21,0.88)'; c.fill(); c.clip();
+  c.strokeStyle = 'rgba(63,242,200,0.18)'; c.lineWidth = 1.5;
+  [0.33, 0.66].forEach(k => { c.beginPath(); c.arc(cx, cy, R * k, 0, Math.PI * 2); c.stroke(); });
+  const sweep = S.t * 2;
+  const grd = c.createConicGradient ? c.createConicGradient(sweep, cx, cy) : null;
+  if (grd) { grd.addColorStop(0, 'rgba(63,242,200,0.25)'); grd.addColorStop(0.12, 'rgba(63,242,200,0)'); grd.addColorStop(1, 'rgba(63,242,200,0)'); c.fillStyle = grd; c.fillRect(0, 0, W, W); }
+  for (const o of obstacles) {
+    const [x, y] = toScreen(o.x, o.z); if (Math.hypot(x - cx, y - cy) > R + o.r * scale) continue;
+    c.fillStyle = o.name === 'wreck' ? '#ff6a2b' : '#8a6a52';
+    c.beginPath(); c.arc(x, y, Math.max(2.5, o.r * scale), 0, Math.PI * 2); c.fill();
+  }
+  for (const s of schools) {
+    const [x, y] = toScreen(s.x, s.z); if (Math.hypot(x - cx, y - cy) > R) continue;
+    c.fillStyle = '#' + s.species.color.toString(16).padStart(6, '0');
+    c.globalAlpha = 0.6 + Math.sin(S.t * 4 + s.x) * 0.4; c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+  }
+  const [hx, hy] = toScreen(CFG.harbour.x, CFG.harbour.z);
+  c.strokeStyle = '#3ff2c8'; c.lineWidth = 3;
+  const hcx = clamp(hx, 14, W - 14), hcy = clamp(hy, 14, W - 14);
+  c.strokeRect(hcx - 7, hcy - 7, 14, 14);
+  c.restore();
+  c.strokeStyle = '#6d4a31'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = '#f6b13d'; c.beginPath(); c.moveTo(cx, cy - 10); c.lineTo(cx - 7, cy + 8); c.lineTo(cx + 7, cy + 8); c.fill();
+}
+function updateHUD() {
+  $('bolts').textContent = Math.floor(save.bolts);
+  setBar('gBattery', 'vBattery', S.battery, true);
+  setBar('gRust', 'vRust', S.rust, false);
+  setBar('gHull', 'vHull', S.hull, true);
+  $('speed').innerHTML = `${(Math.abs(S.boat.speed) * 1.5).toFixed(1)}<small>kn</small>`;
+  $('throttleKnob').style.left = `${((S.boat.throttle + 0.3) / 1.3) * 100}%`;
+  $('cargo').textContent = `Hold ${S.cargo.length} / ${holdSize()}`;
+  const s = S.surge, el = $('surge');
+  el.className = `panel ${s.phase}`;
+  $('surgeState').textContent = s.phase === 'calm' ? 'CALM' : s.phase === 'warning' ? 'SURGE BUILDING' : 'PRESSURE SURGE';
+  $('surgeTime').textContent = s.phase === 'calm' ? `surge in ${fmtTime(s.timer + CFG.surge.warning)}` : s.phase === 'warning' ? `hits in ${fmtTime(s.timer)}` : `${fmtTime(s.timer)} left`;
+  const ctxt = S.mode === 'play' ? context() : null;
+  const p = $('prompt');
+  if (ctxt) { if (p.innerHTML !== ctxt.text) p.innerHTML = ctxt.text; p.hidden = false; } else p.hidden = true;
+  drawCompass(); drawRadar();
+}
+
+// ---------------------------------------------------------------- CAMERA
+const camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  const b = S.boat, f = forwardOf(b.h);
+  let back, up, ahead;
+  if (S.mode === 'title') {
+    const a = S.t * 0.08;
+    camera.position.set(b.x + Math.sin(a) * 26, 9, b.z + Math.cos(a) * 26);
+    camTarget.set(b.x, 2, b.z); camera.lookAt(camTarget); return;
+  }
+  let want, look;
+  if (S.camMode === 2) {
+    // Rivet cam: off the port quarter, level with the stern deck where Rivet sits.
+    const r = { x: -f.z, z: f.x };
+    want = new THREE.Vector3(b.x - r.x * 6.5 - f.x * 4.5, b.y + 3.2, b.z - r.z * 6.5 - f.z * 4.5);
+    look = rivet.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.8, 0));
+  } else {
+    [back, up, ahead] = [[16, 6.5, 8], [30, 16, 10]][S.camMode];
+    want = new THREE.Vector3(b.x - f.x * back, b.y + up, b.z - f.z * back);
+    look = new THREE.Vector3(b.x + f.x * ahead, b.y + 1.5, b.z + f.z * ahead);
+  }
+  camera.position.lerp(want, 1 - Math.exp(-3 * dt));
+  camera.position.y = Math.max(camera.position.y, waveHeight(camera.position.x, camera.position.z, S.t) + 1.5);
+  camTarget.lerp(look, 1 - Math.exp(-5 * dt));
+  if (S.lightning > 0.5) camera.position.x += (Math.random() - 0.5) * 0.3;
+  camera.lookAt(camTarget);
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 75 : 60;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+// ------------------------------------------------------------------ LOOP
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  S.t += dt;
+  updateSurge(dt);
+  updateBoat(dt);   // runs in every mode so the boat keeps bobbing on the title screen and at the dock
+  if (S.mode === 'play') { updateResources(dt); updateFishing(dt); }
+  updateRivet(dt);
+  updateSchools(dt);
+  updateCamera(dt);
+  updateSea();
+  updateAtmosphere(dt);
+  if (S.mode !== 'title') updateHUD();
+  audio.setEngine(S.boat.throttle, S.seaState);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ BOOT
+function start(hotData = {}) {
+  save = hotData.save || loadSave() || defaultSave();
+  if (loadSave()) $('saveNote').textContent = `Welcome back. ${Math.floor(save.bolts)} bolts in the tin.`;
+  window.claude?.hot?.snapshot?.(() => ({ save }));
+  window.__coolant = { S, schools, startFishing, dockBoat };   // handy for debugging in the console
+  resize();
+  $('startBtn').addEventListener('click', () => {
+    audio.start();
+    $('title').hidden = true; $('hud').hidden = false;
+    if (matchMedia('(pointer: coarse)').matches) $('touch').hidden = false;
+    S.mode = 'play';
+    toast('Rivet hops onto the deck. Tail: wagging.', 'dog');
+    setTimeout(() => toast('Press W to open the throttle. Drone schools glow on the radar.', ''), 1500);
+  });
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
