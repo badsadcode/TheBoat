@@ -69,4 +69,15 @@ File → Export → glTF 2.0, with:
 - Mesh: **Apply Modifiers** on
 - Apply all transforms on the root first (Ctrl+A → All Transforms), then put the objects back into the hierarchy if needed.
 
-Name it `hub-island.glb` and send it over. I'll load it in the game and keep the procedural island as a fallback, in case the file fails to load.
+Name it `hub-island.glb` and send it over.
+
+## How the game uses it
+
+- The game loads `assets/hub-island.glb` at startup and hides the procedural island.
+- If the file is missing or fails to load, the procedural island stays (the browser console says why).
+- `DockSpot` moves the docking zone, `Beacon` places the blinking glow, and `Collider_*` meshes replace the hub's collision circles. Without colliders, the old circles are used.
+- Materials get flat shading, to match the rest of the world.
+- Press **H** in the game to swap between the model and the procedural island and compare them.
+- To update the model, replace `assets/hub-island.glb` and push. GitHub Pages redeploys automatically.
+
+Note: opening `index.html` straight from disk (`file://`) can't load the model. Use `python3 -m http.server` (see the README).

@@ -191,6 +191,7 @@ button.secondary { background: transparent; color: var(--ink); border: 1px solid
       <div><kbd>SPACE</kbd> fish, reel, dock</div>
       <div><kbd>C</kbd> camera (3rd: Rivet cam)</div>
       <div><kbd>T</kbd> call a tow</div>
+      <div><kbd>H</kbd> swap hub island model</div>
     </div>
     <div class="row"><button id="startBtn">Cast off</button><span class="dim" id="saveNote"></span></div>
   </div>
@@ -200,8 +201,9 @@ button.secondary { background: transparent; color: var(--ink); border: 1px solid
   <div class="sheet" id="dockSheet"></div>
 </div>
 
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 
 /* =====================================================================
    COOLANT: first playable slice.
@@ -321,6 +323,7 @@ function onKeyPress(code) {
   if (code === 'KeyX') S.boat.throttle = 0;
   if (code === 'KeyC') S.camMode = (S.camMode + 1) % 3;
   if (code === 'KeyT') callTow(false);
+  if (code === 'KeyH') { showHubModel(!hubModel.showing); if (hubModel.root) toast(hubModel.showing ? 'Showing the hand-made hub island.' : 'Showing the procedural hub island.'); }
 }
 document.querySelectorAll('.tbtn').forEach(btn => {
   const k = btn.dataset.key;
@@ -449,13 +452,14 @@ function buildHarbour() {
   const hub = new THREE.Group(); hub.name = 'HubIsland';
   scene.add(hub);
   const isle = scrapIsland(0, 64, 50, 7, hub); isle.name = 'Island';
+  obstacles[obstacles.length - 1].hub = true;   // hub obstacles get replaced if a model brings its own colliders
   const top = 4.5;
   // dock
   const dock = new THREE.Group(); dock.name = 'Dock'; hub.add(dock);
   const deck = new THREE.Mesh(new THREE.BoxGeometry(7, 1, 30), mat(0x5a4636)); deck.position.set(0, 1.1, 22); dock.add(deck);
   for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 5, 6), mat(0x3a2d24)); p.position.set(i % 2 ? 3.2 : -3.2, -1, 10 + Math.floor(i / 2) * 9); dock.add(p); }
-  obstacles.push({ x: 0, z: 18, r: 4.2, name: 'dock' });
-  obstacles.push({ x: 0, z: 9, r: 4.2, name: 'dock' });
+  obstacles.push({ x: 0, z: 18, r: 4.2, name: 'dock', hub: true });
+  obstacles.push({ x: 0, z: 9, r: 4.2, name: 'dock', hub: true });
   // warehouses with lit windows
   [[-18, 22, 14, 7, 10], [16, 26, 12, 9, 9], [-4, 40, 18, 11, 12]].forEach(([x, z, w, h, d], i) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(i === 1 ? 0x3d4a48 : 0x5b3b2a)); b.name = `Warehouse${i + 1}`; b.position.set(x, top + h / 2 - 2, z - 64); isle.add(b);
@@ -477,6 +481,55 @@ function buildHarbour() {
   return { hub, beacon };
 }
 const harbour = buildHarbour();
+
+// ------------------------------------------------------- HUB MODEL (GLB)
+// Loads Tom's hand-made hub island (assets/hub-island.glb) over the procedural one.
+// The file follows docs/HUB_ISLAND.md: root "HubIsland", empties "DockSpot" and "Beacon",
+// optional "Collider_*" cylinders. If loading fails, the procedural island stays.
+const hubModel = { root: null, beacon: null, showing: false };
+async function loadHubModel() {
+  try {
+    const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync('assets/hub-island.glb');
+    const root = gltf.scene.getObjectByName('HubIsland') || gltf.scene;
+    scene.add(root);
+    root.updateMatrixWorld(true);
+    root.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.material.flatShading = true; o.material.needsUpdate = true; } });
+    // Docking spot
+    const dockSpot = root.getObjectByName('DockSpot');
+    if (dockSpot) { const p = dockSpot.getWorldPosition(new THREE.Vector3()); CFG.harbour.x = p.x; CFG.harbour.z = p.z; }
+    // Beacon glow
+    const marker = root.getObjectByName('Beacon');
+    const beacon = glowSprite(0x3ff2c8, 40, 0.9);
+    if (marker) marker.getWorldPosition(beacon.position); else beacon.position.set(-14, 29.5, 68);
+    root.add(beacon); root.worldToLocal(beacon.position);
+    // Colliders
+    const colliders = [];
+    root.traverse(o => { if (o.isMesh && o.name.startsWith('Collider')) colliders.push(o); });
+    if (colliders.length) {
+      for (let i = obstacles.length - 1; i >= 0; i--) if (obstacles[i].hub) obstacles.splice(i, 1);
+      for (const c of colliders) {
+        const box = new THREE.Box3().setFromObject(c), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+        obstacles.push({ x: mid.x, z: mid.z, r: Math.max(size.x, size.z) / 2, name: c.name.toLowerCase().includes('dock') ? 'dock' : 'island', hub: true });
+        c.visible = false;
+      }
+    }
+    Object.assign(hubModel, { root, beacon });
+    showHubModel(true);
+    console.info(`Hub model loaded: ${colliders.length} colliders.`);
+  } catch (e) {
+    console.warn('Hub model not loaded, keeping the procedural island.', e);
+  }
+}
+function showHubModel(on) {
+  if (!hubModel.root) { toast('No hub model loaded.', 'warn'); return; }
+  hubModel.showing = on;
+  hubModel.root.visible = on;
+  harbour.hub.visible = !on;
+  harbour.activeBeacon = on ? hubModel.beacon : harbour.beacon;
+}
+harbour.activeBeacon = harbour.beacon;
+loadHubModel();
 
 // Other islands, pylons and wrecks, laid out by the seeded rng so every player sees the same sea.
 [[-230, -160, 34], [260, -260, 40], [120, 300, 28], [-380, 220, 46], [430, 60, 30], [-60, -420, 38]].forEach(([x, z, r]) => scrapIsland(x, z, r, 5));
@@ -826,7 +879,7 @@ function updateAtmosphere(dt) {
     for (let i = 0; i < RAIN_N; i++) { rainPos[i * 3 + 1] -= dt * 45; rainPos[i * 3] -= dt * 6; if (rainPos[i * 3 + 1] < 0) { rainPos[i * 3 + 1] += 60; rainPos[i * 3] = (Math.random() - 0.5) * 140; } }
     rainGeo.attributes.position.needsUpdate = true;
   }
-  harbour.beacon.material.opacity = (Math.sin(S.t * 3) > 0) ? 0.95 : 0.2;
+  harbour.activeBeacon.material.opacity = (Math.sin(S.t * 3) > 0) ? 0.95 : 0.2;
 }
 
 // ------------------------------------------------------------ BOAT LOGIC

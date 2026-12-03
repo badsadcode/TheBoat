@@ -27,6 +27,7 @@ Then open http://localhost:8000.
 | X | Cut throttle |
 | Space or E | Context action: lower the magnet line, reel, tie up at the dock |
 | C | Cycle camera: chase, high, Rivet cam |
+| H | Swap the hub island between the hand-made model and the procedural one |
 | T | Call a tow (costs bolts, you lose your catch) |
 
 Touch controls appear on phones and tablets.
