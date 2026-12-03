@@ -422,12 +422,12 @@ const obstacles = [];   // { x, z, r, name }
 const wrecks = [];
 const RUST_TONES = [0x6b3a22, 0x7d4526, 0x5a3324, 0x8a5230, 0x4b3a33];
 
-function scrapIsland(x, z, r, height = 6) {
+function scrapIsland(x, z, r, height = 6, parent = scene) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const geo = new THREE.CylinderGeometry(r * 0.75, r, height, 10, 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > -height / 2 + 0.1) { pos.setX(i, pos.getX(i) * (0.85 + rand() * 0.3)); pos.setZ(i, pos.getZ(i) * (0.85 + rand() * 0.3)); } }
-  const ground = new THREE.Mesh(geo, mat(0x4e3527)); ground.position.y = height / 2 - 2.5; g.add(ground);
+  const ground = new THREE.Mesh(geo, mat(0x4e3527)); ground.name = 'Ground'; ground.position.y = height / 2 - 2.5; g.add(ground);
   const piles = Math.floor(r / 3);
   for (let i = 0; i < piles; i++) {
     const a = rand() * Math.PI * 2, d = rand() * r * 0.6;
@@ -438,35 +438,43 @@ function scrapIsland(x, z, r, height = 6) {
     pile.rotation.set(rand() * 0.5, rand() * 3, rand() * 0.5);
     g.add(pile);
   }
-  scene.add(g);
+  parent.add(g);
   obstacles.push({ x, z, r: r + 1, name: 'island' });
   return g;
 }
 
+// The hub island lives in one group named "HubIsland" so it can be exported as a blockout
+// and later swapped for a hand-made model (see docs/HUB_ISLAND.md).
 function buildHarbour() {
-  const isle = scrapIsland(0, 64, 50, 7);
+  const hub = new THREE.Group(); hub.name = 'HubIsland';
+  scene.add(hub);
+  const isle = scrapIsland(0, 64, 50, 7, hub); isle.name = 'Island';
   const top = 4.5;
   // dock
-  const dock = new THREE.Mesh(new THREE.BoxGeometry(7, 1, 30), mat(0x5a4636)); dock.position.set(0, 1.1, 22); scene.add(dock);
-  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 5, 6), mat(0x3a2d24)); p.position.set(i % 2 ? 3.2 : -3.2, -1, 10 + Math.floor(i / 2) * 9); scene.add(p); }
+  const dock = new THREE.Group(); dock.name = 'Dock'; hub.add(dock);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(7, 1, 30), mat(0x5a4636)); deck.position.set(0, 1.1, 22); dock.add(deck);
+  for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 5, 6), mat(0x3a2d24)); p.position.set(i % 2 ? 3.2 : -3.2, -1, 10 + Math.floor(i / 2) * 9); dock.add(p); }
   obstacles.push({ x: 0, z: 18, r: 4.2, name: 'dock' });
   obstacles.push({ x: 0, z: 9, r: 4.2, name: 'dock' });
   // warehouses with lit windows
   [[-18, 22, 14, 7, 10], [16, 26, 12, 9, 9], [-4, 40, 18, 11, 12]].forEach(([x, z, w, h, d], i) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(i === 1 ? 0x3d4a48 : 0x5b3b2a)); b.position.set(x, top + h / 2 - 2, z - 64); isle.add(b);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(i === 1 ? 0x3d4a48 : 0x5b3b2a)); b.name = `Warehouse${i + 1}`; b.position.set(x, top + h / 2 - 2, z - 64); isle.add(b);
     const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.8, 0.2), glowMat(0xffc46b)); win.position.set(x, top + h * 0.6 - 2, z - 64 - d / 2 - 0.1); isle.add(win);
   });
   // crane
-  const crane = new THREE.Group(); crane.position.set(11, top - 2, 12 - 64);
+  const crane = new THREE.Group(); crane.name = 'Crane'; crane.position.set(11, top - 2, 12 - 64);
   const tower = new THREE.Mesh(new THREE.BoxGeometry(1.6, 22, 1.6), mat(0xd08a2e)); tower.position.y = 11; crane.add(tower);
   const jib = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 26), mat(0xd08a2e)); jib.position.set(0, 21.5, -8); crane.add(jib);
   const hook = new THREE.Mesh(new THREE.BoxGeometry(0.15, 9, 0.15), mat(0x222222)); hook.position.set(0, 16.5, -19); crane.add(hook);
   isle.add(crane);
   // beacon: the blinking light you steer home by
-  const beaconTower = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 26, 8), mat(0x6a6d68)); beaconTower.position.set(-14, top + 11, 4); isle.add(beaconTower);
+  const beaconTower = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 26, 8), mat(0x6a6d68)); beaconTower.name = 'BeaconTower'; beaconTower.position.set(-14, top + 11, 4); isle.add(beaconTower);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), glowMat(0x3ff2c8)); lamp.position.set(-14, top + 25, 4); isle.add(lamp);
   const beacon = glowSprite(0x3ff2c8, 40, 0.9); beacon.position.copy(lamp.position); isle.add(beacon);
-  return { beacon };
+  // Marker empties: the game reads these positions from a hand-made model too.
+  const beaconMarker = new THREE.Object3D(); beaconMarker.name = 'Beacon'; beaconMarker.position.copy(lamp.position); isle.add(beaconMarker);
+  const dockSpot = new THREE.Object3D(); dockSpot.name = 'DockSpot'; dockSpot.position.set(CFG.harbour.x, 0, CFG.harbour.z); hub.add(dockSpot);
+  return { hub, beacon };
 }
 const harbour = buildHarbour();
 
@@ -1236,7 +1244,7 @@ function start(hotData = {}) {
   save = hotData.save || loadSave() || defaultSave();
   if (loadSave()) $('saveNote').textContent = `Welcome back. ${Math.floor(save.bolts)} bolts in the tin.`;
   window.claude?.hot?.snapshot?.(() => ({ save }));
-  window.__coolant = { S, schools, startFishing, dockBoat };   // handy for debugging in the console
+  window.__coolant = { S, schools, startFishing, dockBoat, scene, hub: harbour.hub };   // handy for debugging in the console
   resize();
   $('startBtn').addEventListener('click', () => {
     audio.start();

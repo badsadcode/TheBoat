@@ -52,4 +52,4 @@ Tuning numbers (prices, speeds, rust rates, species, upgrades) live at the top i
 
 For debugging, `window.__coolant` exposes the game state in the browser console.
 
-See [`docs/DESIGN.md`](docs/DESIGN.md) for the setting and the roadmap.
+See [`docs/DESIGN.md`](docs/DESIGN.md) for the setting and the roadmap, and [`docs/HUB_ISLAND.md`](docs/HUB_ISLAND.md) for the hub island modelling brief.

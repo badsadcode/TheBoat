@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 740" width="600" height="740" font-family="monospace" font-size="12">
+<rect width="600" height="740" fill="#0f2430"/>
+<line x1="20" y1="0" x2="20" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="60" y1="0" x2="60" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="100" y1="0" x2="100" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="140" y1="0" x2="140" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="180" y1="0" x2="180" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="220" y1="0" x2="220" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="260" y1="0" x2="260" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="300" y1="0" x2="300" y2="680" stroke="#1d3e4f" stroke-width="1.5"/>
+<line x1="340" y1="0" x2="340" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="380" y1="0" x2="380" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="420" y1="0" x2="420" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="460" y1="0" x2="460" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="500" y1="0" x2="500" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="540" y1="0" x2="540" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="580" y1="0" x2="580" y2="680" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="20" x2="600" y2="20" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="60" x2="600" y2="60" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="100" x2="600" y2="100" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="140" x2="600" y2="140" stroke="#1d3e4f" stroke-width="1.5"/>
+<line x1="0" y1="180" x2="600" y2="180" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="220" x2="600" y2="220" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="260" x2="600" y2="260" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="300" x2="600" y2="300" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="340" x2="600" y2="340" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="380" x2="600" y2="380" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="420" x2="600" y2="420" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="460" x2="600" y2="460" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="500" x2="600" y2="500" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="540" x2="600" y2="540" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="580" x2="600" y2="580" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="620" x2="600" y2="620" stroke="#1d3e4f" stroke-width="0.7"/>
+<line x1="0" y1="660" x2="600" y2="660" stroke="#1d3e4f" stroke-width="0.7"/>
+<circle cx="336" cy="156" r="280" fill="none" stroke="#3ff2c8" stroke-width="2" stroke-dasharray="2 6" opacity="0.5"/>
+<circle cx="300" cy="396" r="200" fill="#4e3527" stroke="#d9692e" stroke-width="2" />
+<circle cx="300" cy="396" r="150.0" fill="none" stroke="#8a5230" stroke-width="2" stroke-dasharray="4 4"/>
+<circle cx="300" cy="396" r="204" fill="none" stroke="#ff5348" stroke-width="2" stroke-dasharray="8 5"/>
+<rect x="286.0" y="168.0" width="28" height="120" fill="#5a4636" stroke="#eadcc4" stroke-width="1.5"/>
+<circle cx="300" cy="212" r="16.8" fill="none" stroke="#ff5348" stroke-width="2" stroke-dasharray="3 3"/>
+<circle cx="300" cy="176" r="16.8" fill="none" stroke="#ff5348" stroke-width="2" stroke-dasharray="3 3"/>
+<circle cx="336" cy="156" r="72" fill="rgba(63,242,200,0.10)" stroke="#3ff2c8" stroke-width="2" />
+<polygon points="336,136 328,164 344,164" fill="#f6b13d"/>
+<rect x="200.0" y="208.0" width="56" height="40" fill="#5b3b2a" stroke="#eadcc4" stroke-width="1.5"/>
+<text x="228" y="232.8" fill="#eadcc4" text-anchor="middle">Warehouse1</text>
+<rect x="340.0" y="226.0" width="48" height="36" fill="#5b3b2a" stroke="#eadcc4" stroke-width="1.5"/>
+<text x="364" y="248.8" fill="#eadcc4" text-anchor="middle">Warehouse2</text>
+<rect x="248.0" y="276.0" width="72" height="48" fill="#5b3b2a" stroke="#eadcc4" stroke-width="1.5"/>
+<text x="284" y="304.8" fill="#eadcc4" text-anchor="middle">Warehouse3</text>
+<rect x="340.8" y="184.8" width="6.4" height="6.4" fill="#d08a2e" stroke="#eadcc4" stroke-width="1.5"/>
+<line x1="344" y1="208" x2="344" y2="104" stroke="#d08a2e" stroke-width="4"/>
+<text x="352" y="96" fill="#d08a2e" text-anchor="start">Crane jib</text>
+<circle cx="244" cy="412" r="6.4" fill="#3ff2c8" stroke="#3ff2c8" stroke-width="2" />
+<text x="244" y="436" fill="#3ff2c8" text-anchor="middle">Beacon (lamp y=29.5)</text>
+<text x="416" y="148" fill="#3ff2c8" text-anchor="start">DockSpot (9, 4)</text>
+<text x="416" y="162.0" fill="#3ff2c8" text-anchor="start">docking zone r=18</text>
+<text x="288" y="260" fill="#eadcc4" text-anchor="end">Dock</text>
+<text x="300" y="612" fill="#d9692e" text-anchor="middle">Island centre (0, 64) · base r=50 · top r≈37.5 · collision r=51</text>
+<text x="80" y="60" fill="#3ff2c8" text-anchor="start">harbour shelter r=70 (calm water, no rust)</text>
+<g transform="translate(560,40)"><polygon points="0,-24 8,4 0,-2 -8,4" fill="#eadcc4"/><text y="22" fill="#eadcc4" text-anchor="middle">N (−Z)</text></g>
+<g transform="translate(20,700)"><line x1="0" y1="0" x2="80" y2="0" stroke="#eadcc4" stroke-width="2"/><text x="88" y="4" fill="#eadcc4">20 m · grid 10 m · origin (0,0) = thick lines</text><text y="26" fill="#ff5348">red dashed = collision</text><text x="180" y="26" fill="#3ff2c8">teal = gameplay zones</text><text x="360" y="26" fill="#f6b13d">arrow = boat moors facing N</text></g>
+</svg>
